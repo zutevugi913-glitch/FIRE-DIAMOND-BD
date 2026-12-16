@@ -2548,7 +2548,7 @@ footer .firediamond-contact .ci{background:linear-gradient(135deg,#ffd23f,#ff6a0
         <span><img src="nagad.png" alt="Nagad" loading="lazy" decoding="async"></span>
         <span><img src="rocket.png" alt="Rocket" loading="lazy" decoding="async"></span>
         <span><img src="upay.png" alt="Upay" loading="lazy" decoding="async"></span>
-        <span><img src="binance.png" alt="Binance" loading="lazy" decoding="async"></span>
+        <span></span>
       </div>
     </div>
     <h2>Contact Us</h2>
@@ -4531,17 +4531,14 @@ window.__submitOrder=function(viewId,productKey,sel,buy,toastFn){
   // ---- Payment Gateway: ডিপোজিট ফ্লো ----
   // এই পেজে আলাদা মাধ্যমের কার্ড দেখানো হয় না — মেথড সিলেকশন UddoktaPay চেকআউটে হয়।
   // UddoktaPay কার্ড = সব চালু uddoktapay মাধ্যম (ছোট লোগোসহ, Auto Payment);
-  // প্রতিটি manual মাধ্যম (যেমন Binance) নিজের আলাদা কার্ড পায়, TrxID + অ্যাডমিন Approve।
   var methods=[], selGw='uddoktapay'; // 'uddoktapay' বা কোনো manual মাধ্যমের id
   var lastHist=[]; // সাম্প্রতিক Add Money লিস্ট (কোনোটায় টিপ দিলে বিস্তারিত দেখাতে)
   function uddoMethods(){ return methods.filter(function(m){ return m.type==='uddoktapay'; }); }
   function manualMethods(){ return methods.filter(function(m){ return m.type==='manual'; }); }
   function curAmount(){ var v=parseInt(($('amInp')||{value:''}).value,10); return (!v||v<0)?0:v; }
-  // Binance (ম্যানুয়াল) সিলেক্ট করা থাকলে টাকার পাশে কত USDT পাঠাতে হবে তা লাইভ দেখাও
   function updateUsdt(){
     var el=$('amUsdt'); if(!el) return;
     var m=(selGw && selGw!=='uddoktapay') ? methods.filter(function(x){ return x.id===selGw; })[0] : null;
-    var isBin=m&&/binance/i.test(((m.name||'')+' '+(m.label||'')));
     var amt=curAmount();
     if(!isBin||!amt){ el.hidden=true; el.textContent=''; return; }
     var rate=usdtRate();
@@ -4583,7 +4580,6 @@ window.__submitOrder=function(viewId,productKey,sel,buy,toastFn){
       html+='<button type="button" class="am-gwcd'+(selGw==='uddoktapay'?' on':'')+'" data-gw="uddoktapay"><span class="am-gw-ic">'+logos+'</span><span class="am-gw-tx"><b>UddoktaPay</b><small>'+escHtml(names)+'</small></span><span class="am-gw-tag">Auto Payment</span><span class="am-gw-dot"></span></button>';
     }
     mans.forEach(function(m){
-      var isBin=/binance/i.test(((m.name||'')+' '+(m.label||'')));
       html+='<button type="button" class="am-gwcd'+(isBin?' man-hi':'')+(selGw===m.id?' on':'')+'" data-gw="'+escHtml(m.id)+'"><span class="am-gw-ic">'+gwLogoHtml(m)+'</span><span class="am-gw-tx"><b>'+escHtml(m.label||m.name)+'</b><small>'+(isBin?'ম্যানুয়াল পেমেন্ট · USDT পাঠান':'ম্যানুয়াল পেমেন্ট')+'</small></span><span class="am-gw-tag man">Manual</span><span class="am-gw-dot"></span></button>';
     });
     box.innerHTML=html;
@@ -4624,14 +4620,11 @@ window.__submitOrder=function(viewId,productKey,sel,buy,toastFn){
     if(m){
       // বড়, পরিষ্কার, ধাপে ধাপে নির্দেশনা — চোখে কম দেখেন এমন কাস্টমারদের জন্য
       var uid=extractUid(m.details);
-      var isBin=/binance/i.test(((m.name||'')+' '+(m.label||'')));
       var html='<h4>'+escHtml(m.label||m.name)+'</h4>';
       if(uid){
-        var uidLabel=isBin?'Binance UID':escHtml((m.label||m.name)+' UID');
         html+='<div class="am-uidbox"><span class="am-uid-lb">'+uidLabel+'</span>'
           +'<div class="am-uid">'+escHtml(uid)+'</div>'
           +'<button type="button" class="am-copy" data-uid="'+escHtml(uid)+'">কপি করুন</button></div>';
-        var sendStep=isBin?'Binance অ্যাপ থেকে এই UID-এ USDT পাঠান':escHtml(m.label||m.name)+' থেকে এই ঠিকানায় টাকা পাঠান';
         html+='<ol class="am-steps">'
           +'<li><i>১</i><span>“কপি করুন” বোতামে টিপ দিয়ে UID কপি করুন</span></li>'
           +'<li><i>২</i><span>'+sendStep+'</span></li>'

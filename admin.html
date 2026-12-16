@@ -735,7 +735,6 @@ function openOrderDetail(o,root){
 }
 
 // পেমেন্ট মাধ্যমের ব্র্যান্ড লোগো (ইনলাইন ব্যাজ — bKash গোলাপি, Nagad কমলা, Rocket বেগুনি, Upay নীল)
-var BRAND_LOGO={bkash:{mark:'bK',bg:'#e2136e'},nagad:{mark:'N',bg:'#1ebbf6'},rocket:{mark:'R',bg:'#8c3494'},upay:{mark:'U',bg:'#0d65a3'},binance:{mark:'B',bg:'#0baaf0',fg:'#1a1a1a'},usdt:{mark:'T',bg:'#009dff'}};
 var BRAND_FALLBACK=['#009dff','#0ea5e9','#055696','#0088ff','#dc2626','#3abded','#db2777','#086fb2'];
 function brandLogo(m){
   var key=String((m&&(m.id||m.name))||'').toLowerCase(), found=null;
@@ -774,8 +773,6 @@ async function renderPayMethods(root){
   }
   function draw(){
     var formHtml='<div class="pm-form">'
-      +'<input class="inp" id="pmName" placeholder="নাম (যেমন: Binance)" maxlength="60">'
-      +'<input class="inp" id="pmLabel" placeholder="Label — কার্ডে যা দেখাবে (যেমন: Binance Payment)" maxlength="80">'
       +'<select class="inp" id="pmType"><option value="uddoktapay">UddoktaPay (অটো)</option><option value="manual">Manual</option></select>'
       +'<input class="inp" id="pmDetails" placeholder="Details — নম্বর / ওয়ালেট ঠিকানা (ম্যানুয়ালের জন্য)" maxlength="500">'
       +'<textarea class="ta" id="pmInstr" placeholder="Instructions — কাস্টমারকে কী করতে হবে" maxlength="1000"></textarea>'
@@ -791,7 +788,6 @@ async function renderPayMethods(root){
         +'<button type="button" class="ib" data-del="'+esc(m.id)+'" title="Delete">'+icon('trash')+'</button></span></div>';
     }).join('');
     wrap.innerHTML=formHtml+(cur.length?rows:'<p class="u-empty">কোনো মাধ্যম নেই।</p>')
-      +'<p class="u-note">UddoktaPay মাধ্যমগুলো (bKash, Nagad, Rocket, Upay) UddoktaPay চেকআউট দিয়ে অটো পেমেন্ট হয় — কোন গেটওয়ে চালু থাকবে সেটা UddoktaPay ড্যাশবোর্ডে ঠিক হয়। Manual মাধ্যমের (যেমন Binance USDT) পেমেন্ট অ্যাডমিন যাচাই করে Approve করলে ব্যালেন্স যোগ হয়।</p>';
     fillForm(editing?cur.filter(function(x){return x.id===editing;})[0]:null);
     q('#pmSave').onclick=async function(){
       var name=q('#pmName').value.trim();

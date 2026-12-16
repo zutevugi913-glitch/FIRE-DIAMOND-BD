@@ -1111,17 +1111,12 @@ function fftSyncStatusView() {
 // UddoktaPay মাধ্যম (bKash/Nagad/Rocket/Upay) একসাথে একটাই "UddoktaPay" গেটওয়ে
 // কার্ড হয় — কাস্টমার টাকা লিখে Add Money চাপলে চেকআউট-v2 দিয়ে পেমেন্ট পেজে
 // যায়, আর মেথড সিলেকশন ওই চেকআউটেই হয়; চেকআউটে কোন গেটওয়ে দেখাবে সেটা
-// UddoktaPay ড্যাশবোর্ডে ঠিক হয়। Manual মাধ্যম (Binance USDT) নিজের আলাদা
 // গেটওয়ে কার্ড পায়: কাস্টমার TrxID দেয়, অ্যাডমিন যাচাই করে Approve করে।
-// প্রতিটি মাধ্যমের আসল লোগো ছবি repo-তেই থাকে (bkash.png, nagad.png, rocket.png, upay.png, binance.png)।
-const METHOD_LABELS = { bkash: 'bKash Live Payment', nagad: 'Nagad Personal', rocket: 'Rocket Personal', upay: 'Upay Personal', binance: 'Binance Payment' };
-const METHOD_LOGOS = { bkash: '/bkash.png', nagad: '/nagad.png', rocket: '/rocket.png', upay: '/upay.png', binance: '/binance.png' };
 const DEFAULT_PAYMENT_METHODS = [
   { id: 'bkash', name: 'bKash', label: 'bKash Live Payment', type: 'uddoktapay', enabled: true, details: '', instructions: 'bKash দিয়ে পেমেন্ট করুন', logo: '/bkash.png' },
   { id: 'nagad', name: 'Nagad', label: 'Nagad Personal', type: 'uddoktapay', enabled: true, details: '', instructions: 'Nagad দিয়ে পেমেন্ট করুন', logo: '/nagad.png' },
   { id: 'rocket', name: 'Rocket', label: 'Rocket Personal', type: 'uddoktapay', enabled: true, details: '', instructions: 'Rocket দিয়ে পেমেন্ট করুন', logo: '/rocket.png' },
   { id: 'upay', name: 'Upay', label: 'Upay Personal', type: 'uddoktapay', enabled: true, details: '', instructions: 'Upay দিয়ে পেমেন্ট করুন', logo: '/upay.png' },
-  { id: 'binance', name: 'Binance', label: 'Binance Payment', type: 'manual', enabled: true, details: '', instructions: 'Binance থেকে USDT পাঠান, তারপর Transaction Hash দিন', logo: '/binance.png' }
 ];
 const MAX_PAYMENT_METHODS = 20;
 function getPaymentMethods() {
