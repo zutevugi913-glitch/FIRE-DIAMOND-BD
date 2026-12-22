@@ -501,6 +501,7 @@ var SECTIONS=[
   {id:'orders',title:'Orders',icon:'okc',render:renderOrders},
   {id:'payments',title:'Payments',icon:'wal',render:renderPayments},
   {id:'paymethods',title:'Payment Methods',icon:'pen',render:renderPayMethods},
+  {id:'support',title:'Support Reports',icon:'pen',render:renderSupport},
   {id:'fftsync',title:'Auto Sync',icon:'okc',render:renderFftSync}
 ];
 
@@ -673,6 +674,24 @@ async function setOrderStatus(root,o,target,btn){
     closeSheet();renderOrders(root);
   }catch(e){toast(e.message,'bad');if(btn)btn.disabled=false}
 }
+async function renderSupport(root){
+  var box=document.createElement('div');root.appendChild(box);
+  box.innerHTML='<div class="sc"><div class="sc-h"><span class="sc-ic">'+icon('pen')+'</span><div class="sc-t">Support Reports<small>বট সমাধান করতে না পারলে কাস্টমারের রিপোর্ট এখানে আসবে</small></div></div><div class="u-list">লোড হচ্ছে…</div></div>';
+  var list=box.querySelector('.u-list');
+  try{
+    var d=await api('/api/admin/support-reports');
+    var rs=d.reports||[];
+    if(!rs.length){list.innerHTML='<p class="u-empty">এখনো কোনো সাপোর্ট রিপোর্ট নেই।</p>';return}
+    var open=rs.filter(function(r){return r.status!=='RESOLVED'}).length;
+    list.innerHTML='<div class="u-total">মোট: <b>'+rs.length+'</b> · খোলা: <b>'+open+'</b></div>'+rs.map(function(r){
+      var done=r.status==='RESOLVED';
+      return '<div class="u-row"><span class="u-inf"><b>'+esc(r.id)+' — '+esc(r.name||'Guest')+(r.email?' · '+esc(r.email):'')+'</b><small>'+esc(fmtTs(r.at))+(r.category?' · '+esc(r.category):'')+'</small><small style="white-space:normal">'+esc(r.problem||'')+'</small></span><span class="rn">'+(done?'সমাধান হয়েছে':'খোলা')+'</span></div><div class="u-act"><button type="button" class="btn sm '+(done?'ghost':'')+'" data-sup="'+esc(r.id)+'">'+(done?'আবার খুলুন':'সমাধান হয়েছে')+'</button></div>';
+    }).join('');
+    list.querySelectorAll('[data-sup]').forEach(function(b){
+      b.onclick=async function(){b.disabled=true;try{await api('/api/admin/support-reports/resolve',{id:b.getAttribute('data-sup')});toast('আপডেট হয়েছে','ok');renderSupport(root)}catch(e){toast(e.message,'bad');b.disabled=false}};
+    });
+  }catch(e){list.innerHTML='<p class="u-empty">'+esc(e.message)+'</p>'}
+}
 async function renderOrders(root){
   var box=document.createElement('div');root.appendChild(box);
   box.innerHTML='<div class="sc"><div class="sc-h"><span class="sc-ic">'+icon('okc')+'</span><div class="sc-t">Orders<small>কাস্টমার অর্ডারের রেকর্ড</small></div></div><div class="u-list">লোড হচ্ছে…</div></div>';
@@ -774,8 +793,8 @@ async function renderPayMethods(root){
   }
   function draw(){
     var formHtml='<div class="pm-form">'
-      +'<input class="inp" id="pmName" placeholder="নাম (যেমন: Binance)" maxlength="60">'
-      +'<input class="inp" id="pmLabel" placeholder="Label — কার্ডে যা দেখাবে (যেমন: Binance Payment)" maxlength="80">'
+      +'<input class="inp" id="pmName" placeholder="নাম (যেমন: Nagad)" maxlength="60">'
+      +'<input class="inp" id="pmLabel" placeholder="Label — কার্ডে যা দেখাবে (যেমন: Nagad Personal)" maxlength="80">'
       +'<select class="inp" id="pmType"><option value="uddoktapay">UddoktaPay (অটো)</option><option value="manual">Manual</option></select>'
       +'<input class="inp" id="pmDetails" placeholder="Details — নম্বর / ওয়ালেট ঠিকানা (ম্যানুয়ালের জন্য)" maxlength="500">'
       +'<textarea class="ta" id="pmInstr" placeholder="Instructions — কাস্টমারকে কী করতে হবে" maxlength="1000"></textarea>'
@@ -791,7 +810,7 @@ async function renderPayMethods(root){
         +'<button type="button" class="ib" data-del="'+esc(m.id)+'" title="Delete">'+icon('trash')+'</button></span></div>';
     }).join('');
     wrap.innerHTML=formHtml+(cur.length?rows:'<p class="u-empty">কোনো মাধ্যম নেই।</p>')
-      +'<p class="u-note">UddoktaPay মাধ্যমগুলো (bKash, Nagad, Rocket, Upay) UddoktaPay চেকআউট দিয়ে অটো পেমেন্ট হয় — কোন গেটওয়ে চালু থাকবে সেটা UddoktaPay ড্যাশবোর্ডে ঠিক হয়। Manual মাধ্যমের (যেমন Binance USDT) পেমেন্ট অ্যাডমিন যাচাই করে Approve করলে ব্যালেন্স যোগ হয়।</p>';
+      +'<p class="u-note">UddoktaPay মাধ্যমগুলো (bKash, Nagad, Rocket, Upay) UddoktaPay চেকআউট দিয়ে অটো পেমেন্ট হয় — কোন গেটওয়ে চালু থাকবে সেটা UddoktaPay ড্যাশবোর্ডে ঠিক হয়। Manual মাধ্যমের পেমেন্ট অ্যাডমিন যাচাই করে Approve করলে ব্যালেন্স যোগ হয়।</p>';
     fillForm(editing?cur.filter(function(x){return x.id===editing;})[0]:null);
     q('#pmSave').onclick=async function(){
       var name=q('#pmName').value.trim();
@@ -983,6 +1002,12 @@ function drawSite(){
        '<div class="ed s-help"><span class="s-ic">'+svgi('tg',1)+'</span><span><b>Telegram HelpLine</b><small>'+esc(tv('hours'))+'</small></span>'+pen('Edit support hours','t:hours')+'</div>'+
        '<div class="s-dl"><div class="ed"><h3>'+esc(tv('dlTitle'))+'</h3>'+pen('Edit title','t:dlTitle')+'</div>'+
          '<div class="ed" style="display:inline-block"><div class="s-play"><span><small>GET IT ON</small><b>Google Play</b></span></div>'+pen('Edit Google Play link','t:playUrl')+'</div></div>'+
+       '<div class="ed s-nt"><b>Footer about:</b><p>'+esc(tv('footerAbout'))+'</p>'+pen('Edit footer about','t:footerAbout')+'</div>'+
+       '<div class="ed s-help"><span class="s-ic">'+svgi('tg',1)+'</span><span><b>WhatsApp / Phone</b><small>'+esc(tv('contactPhone'))+'</small></span>'+pen('Edit phone','t:contactPhone')+'</div>'+
+       '<div class="ed s-help"><span class="s-ic">'+svgi('tg',1)+'</span><span><b>Telegram</b><small>'+esc(tv('contactTelegram'))+'</small></span>'+pen('Edit Telegram','t:contactTelegram')+'</div>'+
+       '<div class="ed s-help"><span class="s-ic">'+svgi('tg',1)+'</span><span><b>Email</b><small>'+esc(tv('contactEmail'))+'</small></span>'+pen('Edit email','t:contactEmail')+'</div>'+
+       '<div class="ed s-nt"><b>Support bot:</b><p>'+esc(tv('botName'))+' — '+esc(tv('botWelcome'))+'</p>'+pen('Edit bot name','t:botName')+'</div>'+
+       '<div class="ed"><span class="s-q"><b>Bot welcome message</b></span>'+pen('Edit bot welcome','t:botWelcome')+'</div>'+
        '<div class="ed s-copy">© '+esc(tv('siteName'))+'. All rights reserved.'+pen('Edit website name','t:siteName')+'</div>'+
      '</div>'+
      '</div>';

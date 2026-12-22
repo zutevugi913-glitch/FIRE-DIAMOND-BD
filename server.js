@@ -142,7 +142,14 @@ const TEXTS = [
   { id: 'hours', label: 'Support hours', def: 'সকাল ৮টা থেকে রাত ১২টা', max: 60 },
   { id: 'warn', label: 'Footer warning', def: '১৮ বছরের নিচে অভিভাবকের অনুমতি ছাড়া অর্ডার করা সম্পূর্ণ নিষিদ্ধ।', max: 300, multi: true },
   { id: 'dlTitle', label: 'App download title', def: 'DOWNLOAD OUR MOBILE APP', max: 60 },
-  { id: 'playUrl', label: 'Google Play link', def: '', max: 300, url: true }
+  { id: 'playUrl', label: 'Google Play link', def: '', max: 300, url: true },
+  { id: 'sec2', label: 'Home section title (games)', def: 'GAMES & MORE', max: 60 },
+  { id: 'footerAbout', label: 'Footer about text', def: 'বাংলাদেশে দ্রুত ও নিরাপদ গেম টপ-আপ, গিফট কার্ড ও প্রিমিয়াম সাবস্ক্রিপশন সার্ভিস। অর্ডার বা পেমেন্টে সমস্যা হলে নিচের কন্টাক্টে মেসেজ দিন।', max: 300, multi: true },
+  { id: 'contactPhone', label: 'Footer WhatsApp / Phone', def: '01XXX-XXXXXX', max: 30 },
+  { id: 'contactTelegram', label: 'Footer Telegram username', def: '@firediamondbd', max: 40 },
+  { id: 'contactEmail', label: 'Footer email', def: 'support@firediamondbd.com', max: 80 },
+  { id: 'botName', label: 'Support bot name', def: 'Fire Bot', max: 40 },
+  { id: 'botWelcome', label: 'Support bot welcome message', def: 'আসসালামু আলাইকুম! আমি Fire Bot 🔥 দাম, অর্ডার, পেমেন্ট বা ডেলিভারি নিয়ে যেকোনো প্রশ্ন করুন।', max: 300, multi: true }
 ];
 
 function emptyCfg() { return { logo: null, ffBanner: null, banners: null, quick: null, images: null, prod: null, texts: null, paymentMethods: null }; }
@@ -385,6 +392,27 @@ function saveOrdersRemote() {
   }
 }
 function saveOrders() { saveOrdersLocal(); saveOrdersRemote(); }
+
+// ===== Support bot reports (bot cannot solve -> admin sees it) =====
+const SUPPORT_FILE = path.join(DATA_DIR, 'support-reports.json');
+let supportReports = [];
+function loadSupportReports() {
+  supportReports = [];
+  try {
+    const j = JSON.parse(fs.readFileSync(SUPPORT_FILE, 'utf8'));
+    if (Array.isArray(j.reports)) supportReports = j.reports.filter(function (r) { return r && typeof r.id === 'string'; }).slice(0, 500);
+  } catch (e) {}
+}
+function saveSupportReports() {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(SUPPORT_FILE + '.tmp', JSON.stringify({ reports: supportReports }, null, 2));
+    fs.renameSync(SUPPORT_FILE + '.tmp', SUPPORT_FILE);
+  } catch (e) {}
+  if (USE_GH && storage.ok) {
+    enqueue(function () { return ghPut(GH_DIR + '/support-reports.json', Buffer.from(JSON.stringify({ reports: supportReports }, null, 2)), 'Update support reports'); }).catch(function () {});
+  }
+}
 
 // সংবেদনশীল ফিল্ড (পাসওয়ার্ড / ব্যাকআপ কোড) AES-256-GCM দিয়ে এনক্রিপ্ট করে রাখা হয়।
 // চাবি সার্ভারের নিজের secret env থেকে তৈরি — কোডে কোনো secret লেখা নেই, মান লগ হয় না।
@@ -1375,6 +1403,7 @@ async function initStorage() {
   loadUsers();
   loadPayments();
   loadOrders();
+  loadSupportReports();
   loadFftSync();
   if (!USE_GH) { fftResumePolling(); vertexResumePolling(); fftEnsureSync(); return; }
   if (!GH_REPO) {
@@ -1437,6 +1466,15 @@ async function initStorage() {
         shas[GH_DIR + '/orders.json'] = oj.sha;
         fs.writeFileSync(ORDERS_FILE, Buffer.from(oj.content, 'base64').toString('utf8'));
         loadOrders();
+      }
+    } catch (e) {}
+    try {
+      const sr = await gh('GET', contentsUrl(GH_DIR + '/support-reports.json') + '?ref=' + encodeURIComponent(GH_BRANCH));
+      if (sr.ok) {
+        const sj = await sr.json();
+        shas[GH_DIR + '/support-reports.json'] = sj.sha;
+        fs.writeFileSync(SUPPORT_FILE, Buffer.from(sj.content, 'base64').toString('utf8'));
+        loadSupportReports();
       }
     } catch (e) {}
     try {
@@ -1587,11 +1625,15 @@ function applyTexts(html, inj) {
     html = html.replace(/(<p id="popText">)[\s\S]*?(<\/p>)/, function (m, a, b) { return a + esc(T.pop).split(/\r?\n/).join('<br>') + b; });
   }
   TEXTS.forEach(function (t) {
-    if (!T[t.id] || t.id === 'siteName' || t.id === 'pop' || t.id === 'playUrl') return;
+    if (!T[t.id] || t.id === 'siteName' || t.id === 'pop' || t.id === 'playUrl' || t.id === 'sec2' || t.id === 'botName' || t.id === 'botWelcome') return;
     const w = t.wrap || ['>', '<'];
     html = html.split(w[0] + t.def + w[1]).join(w[0] + esc(T[t.id]) + w[1]);
   });
-  if (T.hours) html = html.split(TEXTS.filter(function (t) { return t.id === 'hours'; })[0].def).join(esc(T.hours));
+  if (T.hours) { html = html.split(TEXTS.filter(function (t) { return t.id === 'hours'; })[0].def).join(esc(T.hours)); html = html.split('সকাল ৮টা – রাত ১২টা').join(esc(T.hours)); }
+  if (T.sec2) html = html.split('<em>GAMES &amp; MORE</em>').join('<em>' + esc(T.sec2) + '</em>');
+  if (T.contactEmail) html = html.split('mailto:support@firediamondbd.com').join('mailto:' + esc(T.contactEmail));
+  if (T.contactPhone && /^\+?[0-9\- ]{6,}$/.test(T.contactPhone)) html = html.replace('<a href="#" aria-label="WhatsApp / Phone">', '<a href="https://wa.me/' + T.contactPhone.replace(/[^0-9]/g, '').replace(/^0/, '880') + '" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp / Phone">');
+  inj.push('window.__BOT = ' + JSON.stringify({ name: T.botName || 'Fire Bot', welcome: T.botWelcome || '' }).replace(/</g, '\\u003c') + ';');
   if (T.playUrl) html = html.replace('<a class="play" href="#">', '<a class="play" href="' + esc(T.playUrl) + '" target="_blank" rel="noopener noreferrer">');
   return html;
 }
@@ -2250,6 +2292,29 @@ async function handleApi(req, res, pathname) {
       return res.end(JSON.stringify({ ok: true, user: { name: u.name, email: u.email, picture: u.picture || '' } }));
     }
 
+    if (req.method === 'POST' && pathname === '/api/support-report') {
+      const body = await readJson(req, 8192);
+      const problem = String(body.problem || '').trim().slice(0, 1000);
+      if (problem.length < 3) return sendJson(res, 400, { error: 'সমস্যাটা লিখুন' });
+      const sess = readUserSession(req);
+      const now = Date.now();
+      const recent = supportReports.filter(function (r) { return now - r.at < 60000 && ((sess && r.email && r.email === sess.email) || r.problem === problem); }).length;
+      if (recent >= 3) return sendJson(res, 429, { error: 'একটু পরে আবার চেষ্টা করুন' });
+      const report = {
+        id: 'SUP-' + now.toString(36).toUpperCase() + Math.floor(Math.random() * 900 + 100),
+        at: now, status: 'OPEN',
+        name: sess ? (sess.name || '') : String(body.name || '').trim().slice(0, 80),
+        email: sess ? (sess.email || '') : '',
+        problem: problem,
+        category: String(body.category || '').trim().slice(0, 40),
+        page: String(body.page || '').trim().slice(0, 120)
+      };
+      supportReports.unshift(report);
+      if (supportReports.length > 500) supportReports.length = 500;
+      saveSupportReports();
+      return sendJson(res, 200, { ok: true, id: report.id });
+    }
+
     if (!pathname.startsWith('/api/admin/')) return sendJson(res, 404, { error: 'Not found' });
     if (!isAuthed(req)) return sendJson(res, 401, { error: 'লগইন করুন' });
 
@@ -2275,6 +2340,20 @@ async function handleApi(req, res, pathname) {
       const all = orders.slice().sort(function (a, b) { return b.created_at - a.created_at; })
         .map(function (o) { return publicOrder(o, true); });
       return sendJson(res, 200, { orders: all });
+    }
+
+    if (req.method === 'GET' && pathname === '/api/admin/support-reports') {
+      return sendJson(res, 200, { reports: supportReports.slice().sort(function (a, b) { return b.at - a.at; }) });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/admin/support-reports/resolve') {
+      const body = await readJson(req, 4096);
+      const r = supportReports.filter(function (x) { return x.id === String(body.id || ''); })[0];
+      if (!r) return sendJson(res, 404, { error: 'Report পাওয়া যায়নি' });
+      r.status = r.status === 'RESOLVED' ? 'OPEN' : 'RESOLVED';
+      r.resolved_at = r.status === 'RESOLVED' ? Date.now() : null;
+      saveSupportReports();
+      return sendJson(res, 200, { ok: true, report: r });
     }
 
     if (req.method === 'POST' && pathname === '/api/admin/orders/status') {
@@ -2743,7 +2822,7 @@ function serveFile(req, filePath, res, cache) {
       return;
     }
     const etag = 'W/"' + st.size + '-' + Math.floor(st.mtimeMs) + '"';
-    const cacheControl = cache || (TEXT_EXTS.has(ext) ? 'public, max-age=3600' : 'public, max-age=604800');
+    const cacheControl = cache || (TEXT_EXTS.has(ext) ? 'public, max-age=3600, stale-while-revalidate=86400' : 'public, max-age=604800, stale-while-revalidate=86400');
     const headers = {
       'Content-Type': contentType,
       'Access-Control-Allow-Origin': '*',
