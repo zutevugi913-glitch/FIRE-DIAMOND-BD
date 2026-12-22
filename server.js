@@ -29,7 +29,7 @@ const ADMIN_PASSWORD = process.env['FFX-PASS'] || process.env.FFX_PASS || '';
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT_DIR, 'data'));
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
-const SESSION_MS = 12 * 60 * 60 * 1000;
+const SESSION_MS = 30 * 24 * 60 * 60 * 1000; // login stays 30 days, refreshed on visit
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 
 const MIME_TYPES = {
@@ -89,6 +89,20 @@ const PRODUCTS = [
   { key: 'ef',  view: 'efView',  hash: 'e-football',       grid: 'efPkGrid',  img: 'ef' },
   { key: 'tk',  view: 'tkView',  hash: 'tiktok-coin',      grid: 'tkPkGrid',  img: 'tk' },
   { key: 'imo', view: 'imoView', hash: 'imo-diamonds',      grid: 'imoPkGrid', img: 'imo' },
+  { key: 'pm', view: 'pmView', hash: 'pubg-mobile', grid: 'pmPkGrid', img: 'pm' },
+  { key: 'cod', view: 'codView', hash: 'call-of-duty', grid: 'codPkGrid', img: 'cod' },
+  { key: 'fc', view: 'fcView', hash: 'fc-mobile', grid: 'fcPkGrid', img: 'fc' },
+  { key: 'df', view: 'dfView', hash: 'delta-force', grid: 'dfPkGrid', img: 'df' },
+  { key: 'ml', view: 'mlView', hash: 'mobile-legends', grid: 'mlPkGrid', img: 'ml' },
+  { key: 'rb', view: 'rbView', hash: 'roblox', grid: 'rbPkGrid', img: 'rb' },
+  { key: 'ms', view: 'msView', hash: 'garena-shells', grid: 'msPkGrid', img: 'ms' },
+  { key: 'yp', view: 'ypView', hash: 'youtube-premium', grid: 'ypPkGrid', img: 'yp' },
+  { key: 'cn', view: 'cnView', hash: 'canva-pro', grid: 'cnPkGrid', img: 'cn' },
+  { key: 'cg', view: 'cgView', hash: 'chatgpt-plus', grid: 'cgPkGrid', img: 'cg' },
+  { key: 'tf', view: 'tfView', hash: 'tiktok-followers', grid: 'tfPkGrid', img: 'tf' },
+  { key: 'tl', view: 'tlView', hash: 'tiktok-likes', grid: 'tlPkGrid', img: 'tl' },
+  { key: 'fbf', view: 'fbfView', hash: 'facebook-followers', grid: 'fbfPkGrid', img: 'fbf' },
+  { key: 'fbl', view: 'fblView', hash: 'facebook-likes', grid: 'fblPkGrid', img: 'fbl' },
 ];
 
 const IMAGES = {
@@ -103,6 +117,20 @@ const IMAGES = {
   tk:       { file: 'TIKTOK COIN.jpg',        prefix: 'img-tk' },
   imo:      { file: 'IMO DIAMONDS.jpg',       prefix: 'img-imo' },
   up:       { file: 'UNIPIN.jpg',         prefix: 'img-up' },
+  pm: { file: 'PUBG MOBILE.jpg', prefix: 'img-pm' },
+  cod: { file: 'CALL OF DUTY.jpg', prefix: 'img-cod' },
+  fc: { file: 'FC MOBILE.jpg', prefix: 'img-fc' },
+  df: { file: 'DELTA FORCE.jpg', prefix: 'img-df' },
+  ml: { file: 'Main logo.jpg', prefix: 'img-ml' },
+  rb: { file: 'Main logo.jpg', prefix: 'img-rb' },
+  ms: { file: 'MALWISA SHELL.jpg', prefix: 'img-ms' },
+  yp: { file: 'YOUTUBE PREMIUM.jpg', prefix: 'img-yp' },
+  cn: { file: 'CANVA PRO.jpg', prefix: 'img-cn' },
+  cg: { file: 'CHATGPT PLUS.jpg', prefix: 'img-cg' },
+  tf: { file: 'TIKTOK FOLLOWERS.jpg', prefix: 'img-tf' },
+  tl: { file: 'TIKTOK LIKES.jpg', prefix: 'img-tl' },
+  fbf: { file: 'FACEBOOK FOLLOWERS.jpg', prefix: 'img-fbf' },
+  fbl: { file: 'FACEBOOK LIKES.jpg', prefix: 'img-fbl' },
   pop:      { file: 'Notification.jpg',       prefix: 'img-pop' }
 };
 const IMG_KEYS = Object.keys(IMAGES);
@@ -156,6 +184,7 @@ function sanitizeProd(c) {
   if (!c || typeof c !== 'object') return o;
   ['name', 'title', 'pill'].forEach(function (k) { if (typeof c[k] === 'string' && c[k].trim()) o[k] = c[k].trim().slice(0, 80); });
   if (c.packages) o.packages = sanitizePackages(c.packages);
+  if (c.hidden === true) o.hidden = true;
   if (Array.isArray(c.rules)) o.rules = c.rules.map(function (x) { return String(x == null ? '' : x).trim().slice(0, 300); }).filter(Boolean).slice(0, 20);
   return o;
 }
@@ -428,6 +457,7 @@ function publicOrder(o, forAdmin) {
 function effectiveProduct(key) {
   const prod = PRODUCTS.filter(function (x) { return x.key === key; })[0];
   if (!prod) return null;
+  if (config.prod && config.prod[key] && config.prod[key].hidden) return null;
   const d = getDefaults()[key] || { name: '', title: '', packages: [] };
   const c = (config.prod || {})[key] || {};
   return {
@@ -1111,7 +1141,11 @@ function fftSyncStatusView() {
 // UddoktaPay মাধ্যম (bKash/Nagad/Rocket/Upay) একসাথে একটাই "UddoktaPay" গেটওয়ে
 // কার্ড হয় — কাস্টমার টাকা লিখে Add Money চাপলে চেকআউট-v2 দিয়ে পেমেন্ট পেজে
 // যায়, আর মেথড সিলেকশন ওই চেকআউটেই হয়; চেকআউটে কোন গেটওয়ে দেখাবে সেটা
+// UddoktaPay ড্যাশবোর্ডে ঠিক হয়। Manual মাধ্যম (Binance USDT) নিজের আলাদা
 // গেটওয়ে কার্ড পায়: কাস্টমার TrxID দেয়, অ্যাডমিন যাচাই করে Approve করে।
+// প্রতিটি মাধ্যমের আসল লোগো ছবি repo-তেই থাকে (bkash.png, nagad.png, rocket.png, upay.png, binance.png)।
+const METHOD_LABELS = { bkash: 'bKash Live Payment', nagad: 'Nagad Personal', rocket: 'Rocket Personal', upay: 'Upay Personal' };
+const METHOD_LOGOS = { bkash: '/bkash.png', nagad: '/nagad.png', rocket: '/rocket.png', upay: '/upay.png' };
 const DEFAULT_PAYMENT_METHODS = [
   { id: 'bkash', name: 'bKash', label: 'bKash Live Payment', type: 'uddoktapay', enabled: true, details: '', instructions: 'bKash দিয়ে পেমেন্ট করুন', logo: '/bkash.png' },
   { id: 'nagad', name: 'Nagad', label: 'Nagad Personal', type: 'uddoktapay', enabled: true, details: '', instructions: 'Nagad দিয়ে পেমেন্ট করুন', logo: '/nagad.png' },
@@ -1522,6 +1556,7 @@ function applyProducts(html) {
   PRODUCTS.forEach(function (p) {
     const c = P[p.key];
     if (!c) return;
+    if (c.hidden) { html = html.replace(new RegExp('<a class="card" href="#' + p.hash + '"[\\s\\S]*?</a>'), ''); }
     if (c.name) html = html.replace(new RegExp('(data-open="' + p.hash + '"[^>]*>[\\s\\S]*?<p>)[\\s\\S]*?(</p>)'), function (m, a, b) { return a + esc(c.name) + b; });
     const s = html.indexOf('<main class="wrap" id="' + p.view + '"');
     const e = s < 0 ? -1 : html.indexOf('</main>', s);
@@ -1915,7 +1950,7 @@ function currentView() {
     products: PRODUCTS.map(function (p) {
       const c = P[p.key] || {}, d = defs[p.key] || { name: '', title: '', pill: '', packages: [], rules: [] };
       return {
-        key: p.key, img: p.img, hasGrid: !!p.grid, hasRules: d.rules.length > 0 || !!c.rules,
+        key: p.key, img: p.img, hidden: !!c.hidden, hasGrid: !!p.grid, hasRules: d.rules.length > 0 || !!c.rules,
         name: c.name || d.name, title: c.title || d.title, pill: c.pill || d.pill,
         packages: c.packages || d.packages, rules: c.rules || d.rules,
         defaults: d, anyCustom: Object.keys(c).length > 0,
@@ -1969,6 +2004,8 @@ async function handleApi(req, res, pathname) {
       const sess = readUserSession(req);
       if (!sess) return sendJson(res, 200, { user: null });
       const u = findUserBySub(sess.sub);
+      const fresh = makeUserSession(sess);
+      res.setHeader('Set-Cookie', userCookie(req, fresh.sess, fresh.maxAge));
       return sendJson(res, 200, { user: Object.assign({}, sess, { balance: userBalance(u) }) });
     }
 
@@ -2349,7 +2386,7 @@ async function handleApi(req, res, pathname) {
       if (!p) return sendJson(res, 400, { error: 'প্রোডাক্ট পাওয়া যায়নি' });
       const patch = (body.patch && typeof body.patch === 'object') ? body.patch : {};
       const cur = Object.assign({}, (config.prod || {})[p.key]);
-      ['name', 'title', 'pill', 'packages', 'rules'].forEach(function (f) {
+      ['name', 'title', 'pill', 'packages', 'rules', 'hidden'].forEach(function (f) {
         if (!(f in patch)) return;
         if (patch[f] === null || patch[f] === '') delete cur[f]; else cur[f] = patch[f];
       });
